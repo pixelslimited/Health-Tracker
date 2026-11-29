@@ -190,7 +190,14 @@ fun Settings(data: AppData, me: Profile) {
             AlertDialog(
                 onDismissRequest = { dlg = "" },
                 title = { Text(s(R.string.add_profile)) },
-                text = { OutlinedTextField(name, { name = it }, label = { Text(s(R.string.name)) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)) },
+                text = { OutlinedTextField(name, { name = it }, label = { Text(s(R.string.name)) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                    if (name.isNotBlank()) {
+                        val p = Profile(name = name.trim())
+                        Store.update { it.copy(profiles = it.profiles + p) }
+                        switchProfile(ctx, p.id)
+                        dlg = ""
+                    }
+                })) },
                 confirmButton = {
                     TextButton(enabled = name.isNotBlank(), onClick = {
                         val p = Profile(name = name.trim())

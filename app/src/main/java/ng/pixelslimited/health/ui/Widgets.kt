@@ -217,7 +217,7 @@ fun RulerDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 specs.forEachIndexed { i, sp -> Ruler(values[i], { values[i] = it }, sp.range, sp.step, sp.label, sp.fmt) }
                 extra()
-                if (note) OutlinedTextField(text, { text = it }, label = { Text(s(R.string.note)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done))
+                if (note) OutlinedTextField(text, { text = it }, label = { Text(s(R.string.note)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSave(values.toList(), text.trim()) }))
             }
         },
         confirmButton = { TextButton(onClick = { onSave(values.toList(), text.trim()) }) { Text(s(R.string.save)) } },

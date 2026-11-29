@@ -424,7 +424,7 @@ fun PlacesView(me: Profile, inline: Boolean, onClose: () -> Unit, onFull: () -> 
             AlertDialog(
                 onDismissRequest = { renaming = null },
                 title = { Text(s(R.string.places_rename)) },
-                text = { OutlinedTextField(text, { text = it }, label = { Text(s(R.string.places_hint)) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)) },
+                text = { OutlinedTextField(text, { text = it }, label = { Text(s(R.string.places_hint)) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { Store.edit { it.copy(labels = nameLabels(it.labels, st.lat, st.lon, text)) }; renaming = null })) },
                 confirmButton = {
                     TextButton(onClick = {
                         Store.edit { it.copy(labels = nameLabels(it.labels, st.lat, st.lon, text)) }
