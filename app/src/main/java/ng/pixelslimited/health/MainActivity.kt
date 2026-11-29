@@ -52,6 +52,7 @@ class MainActivity : FragmentActivity() {
         if (intent?.getBooleanExtra("drive", false) == true) ng.pixelslimited.health.drive.Drive.openManual()
         Store.init(applicationContext)
         Reminders.scheduleAll(this)
+        ng.pixelslimited.health.update.scheduleUpdateWatch(applicationContext)
         locked = Store.data.value.lock
         setContent {
             val data by Store.data.collectAsState()

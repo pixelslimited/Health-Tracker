@@ -97,6 +97,7 @@ import ng.pixelslimited.health.heart.Hc
 import ng.pixelslimited.health.heart.Ppg
 import ng.pixelslimited.health.heart.PpgState
 import ng.pixelslimited.health.steps.StepService
+import ng.pixelslimited.health.update.UpdateJob
 import ng.pixelslimited.health.update.Updater
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -241,8 +242,9 @@ fun SleepAuto() {
 @Composable
 fun FloatingUpdate(release: Updater.Release, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var progress by remember { mutableStateOf(-1f) }
+    val progress = if (UpdateJob.running) UpdateJob.progress else -1f
+    val failed = UpdateJob.error
+    LaunchedEffect(failed) { if (failed != null) { toast(ctx, ctx.getString(R.string.update_failed)); UpdateJob.clearError() } }
     val fg = MaterialTheme.colorScheme.onSurface
     val bg = MaterialTheme.colorScheme.surface
     Column(
@@ -255,12 +257,9 @@ fun FloatingUpdate(release: Updater.Release, onDismiss: () -> Unit) {
                 Text("v" + release.code, color = bg.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
             }
             TextButton(enabled = progress < 0f, onClick = {
-                progress = 0f
-                scope.launch {
-                    val apk = Updater.download(ctx, release.url) { progress = it }
-                    progress = -1f
-                    if (apk == null) toast(ctx, ctx.getString(R.string.update_failed)) else Updater.install(ctx, apk)
-                }
+                // The download runs in a service, so it carries on if the person leaves this screen or the app.
+                val ready = UpdateJob.apk
+                if (ready != null) Updater.install(ctx, ready) else UpdateJob.start(ctx, release)
             }) { Text(s(R.string.update_short), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
             IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = s(R.string.close), tint = bg) }
         }
@@ -271,20 +270,17 @@ fun FloatingUpdate(release: Updater.Release, onDismiss: () -> Unit) {
 @Composable
 fun UpdateCard(release: Updater.Release) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var progress by remember { mutableStateOf(-1f) }
+    val progress = if (UpdateJob.running) UpdateJob.progress else -1f
+    val failed = UpdateJob.error
+    LaunchedEffect(failed) { if (failed != null) { toast(ctx, ctx.getString(R.string.update_failed)); UpdateJob.clearError() } }
     Section(s(R.string.update_available)) {
         // Hide GitHub's automatic "Full Changelog" link line; show only real notes.
         val notes = release.notes.lines().filterNot { it.contains("Full Changelog", ignoreCase = true) }.joinToString("\n").trim()
         if (notes.isNotBlank()) Text(notes.take(300), style = MaterialTheme.typography.bodyMedium)
         if (progress >= 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         Button(enabled = progress < 0f, onClick = {
-            progress = 0f
-            scope.launch {
-                val apk = Updater.download(ctx, release.url) { progress = it }
-                progress = -1f
-                if (apk == null) toast(ctx, ctx.getString(R.string.update_failed)) else Updater.install(ctx, apk)
-            }
+            val ready = UpdateJob.apk
+            if (ready != null) Updater.install(ctx, ready) else UpdateJob.start(ctx, release)
         }) { Text(s(R.string.update_now)) }
     }
 }
