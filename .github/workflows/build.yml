@@ -26,7 +26,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.14.3"
       - name: Decode keystore
         if: env.KEYSTORE_B64 != ''
         run: |
