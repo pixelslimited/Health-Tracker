@@ -170,10 +170,10 @@ private val CARDS = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 private val SQ = RoundedCornerShape(8.dp)
 
 @Composable
-private fun Tx(t: String, size: Int, color: Color = INK, cond: Boolean = false, modifier: Modifier = Modifier, align: TextAlign? = null, maxLines: Int = Int.MAX_VALUE) {
+private fun Tx(t: String, size: Int, color: Color = INK, cond: Boolean = false, modifier: Modifier = Modifier, align: TextAlign? = null, maxLines: Int = Int.MAX_VALUE, overflow: TextOverflow = TextOverflow.Ellipsis) {
     Text(
         t, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.15f).sp, fontFamily = if (cond) Brand else INTER,
-        fontWeight = if (cond) FontWeight.Black else FontWeight.Normal, textAlign = align, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        fontWeight = if (cond) FontWeight.Black else FontWeight.Normal, textAlign = align, maxLines = maxLines, overflow = overflow, softWrap = maxLines != 1,
         letterSpacing = if (cond && size > 40) (-2).sp else 0.sp,
     )
 }
@@ -543,9 +543,9 @@ fun DriveScreen(onClose: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         val digits = kmh.roundToInt().toString().length.coerceAtLeast(2)
-                        val sizeSp = min(maxWidth.value / (digits * 0.62f), maxHeight.value * 0.62f).coerceIn(80f, 360f)
+                        val sizeSp = min(maxWidth.value / (digits * 0.78f), maxHeight.value * 0.62f).coerceIn(80f, 360f)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Tx(kmh.roundToInt().toString(), sizeSp.toInt(), if (over) RED else INK, cond = true, maxLines = 1, align = TextAlign.Center)
+                            Tx(kmh.roundToInt().toString(), sizeSp.toInt(), if (over) RED else INK, cond = true, maxLines = 1, align = TextAlign.Center, overflow = TextOverflow.Clip)
                             Tx(s(if (live || !granted) R.string.kmh_unit else R.string.drive_waiting), 20, GREY, align = TextAlign.Center)
                             Spacer(Modifier.height(12.dp))
                             Row(verticalAlignment = Alignment.Bottom) {
@@ -559,7 +559,7 @@ fun DriveScreen(onClose: () -> Unit) {
                     Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onDoubleTap = { big = if (big == 1) 0 else 1 }) },
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    Tx(kmh.roundToInt().toString(), if (stage in 1..2 || big == 2) 64 else 104, if (over) RED else INK, cond = true, maxLines = 1)
+                    Tx(kmh.roundToInt().toString(), if (stage in 1..2 || big == 2) 64 else 104, if (over) RED else INK, cond = true, maxLines = 1, overflow = TextOverflow.Clip)
                     Tx(s(if (live || !granted) R.string.kmh_unit else R.string.drive_waiting), 16, GREY, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp).weight(1f), maxLines = 1)
                     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 10.dp)) {
                         Tx(CARDS[(((nb + 22.5f) / 45f).toInt()) % 8], 28, INK, cond = true)
