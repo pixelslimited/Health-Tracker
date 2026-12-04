@@ -66,7 +66,7 @@ class MainActivity : FragmentActivity() {
                             Button(onClick = { unlock() }) { Text(getString(R.string.unlock)) }
                         }
                     } else {
-                        AppRoot()
+                        ng.pixelslimited.health.ui.GlassHost(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primary) { AppRoot() }
                     }
                     // The speedometer shows even over the lock screen and the app lock; the rest of the app stays hidden.
                     if (ng.pixelslimited.health.drive.Drive.open) ng.pixelslimited.health.ui.DriveScreen { ng.pixelslimited.health.drive.Drive.dismiss() }
