@@ -1,5 +1,11 @@
 package ng.pixelslimited.health.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.widget.Toast
@@ -165,13 +171,15 @@ fun Ruler(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1, l
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
     var carry by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (dragging) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "thumbGrow")
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(fmt(value), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Canvas(
-            Modifier.fillMaxWidth().height(52.dp).pointerInput(range, step) {
+            Modifier.fillMaxWidth().height(52.dp).sliderGlass(RoundedCornerShape(26.dp), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.04f)).pointerInput(range, step) {
                 val tick = 12.dp.toPx()
-                detectHorizontalDragGestures(onDragEnd = { carry = 0f }) { input, dx ->
+                detectHorizontalDragGestures(onDragStart = { dragging = true }, onDragEnd = { carry = 0f; dragging = false }, onDragCancel = { carry = 0f; dragging = false }) { input, dx ->
                     input.consume()
                     carry -= dx
                     val n = (carry / tick).toInt()
@@ -190,9 +198,10 @@ fun Ruler(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1, l
                 if (v < range.first || v > range.last) continue
                 val major = (v / step) % 5 == 0
                 val x = cx + i * tick
-                drawLine(ink.copy(alpha = if (major) 0.8f else 0.35f), Offset(x, if (major) size.height * 0.3f else size.height * 0.55f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                drawLine(ink.copy(alpha = if (major) 0.8f else 0.35f), Offset(x, if (major) size.height * 0.3f else size.height * 0.55f), Offset(x, size.height * 0.88f), strokeWidth = 2.dp.toPx())
             }
-            drawLine(accent, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+            glassThumb(cx, 34.dp.toPx() + 14.dp.toPx() * grow, accent)
+            drawLine(accent, Offset(cx, 14.dp.toPx()), Offset(cx, size.height - 14.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
         }
     }
 }
@@ -247,4 +256,25 @@ fun LineChart(values: List<Float>) {
         drawCircle(bg, 9.dp.toPx(), at(values.size - 1))
         drawCircle(accent, 7.dp.toPx(), at(values.size - 1))
     }
+}
+
+/** Self-contained glass look (no backdrop capture): clear gradient pane, soft shadow and a light rim. */
+private fun Modifier.sliderGlass(shape: androidx.compose.ui.graphics.Shape, tint: androidx.compose.ui.graphics.Color, lift: Boolean = false): Modifier =
+    (if (lift) this.shadow(8.dp, shape, clip = false, ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f)) else this)
+        .clip(shape)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.34f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f))))
+        .background(tint)
+        .border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.5f))), shape)
+
+/** Glass thumb drawn on a slider canvas, centred on [cx]. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.glassThumb(cx: Float, w: Float, accent: androidx.compose.ui.graphics.Color) {
+    val h = size.height - 6.dp.toPx()
+    val left = cx - w / 2f
+    val top = (size.height - h) / 2f
+    val o = androidx.compose.ui.geometry.Offset(left, top)
+    val sz = androidx.compose.ui.geometry.Size(w, h)
+    val r = androidx.compose.ui.geometry.CornerRadius(h / 2f, h / 2f)
+    drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.42f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)), startY = top, endY = top + h), o, sz, r)
+    drawRoundRect(accent.copy(alpha = 0.22f), o, sz, r)
+    drawRoundRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.1f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f)), start = o, end = androidx.compose.ui.geometry.Offset(left + w, top + h)), o, sz, r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
 }
