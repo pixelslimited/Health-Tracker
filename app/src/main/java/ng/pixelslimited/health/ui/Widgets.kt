@@ -172,17 +172,19 @@ fun Ruler(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1, l
     val change by rememberUpdatedState(onChange)
     var carry by remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
-    val thumbW by androidx.compose.animation.core.animateDpAsState(if (dragging) 46.dp else 32.dp, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "thumbW")
+    var stretch by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(stretch) { if (stretch > 0f) { kotlinx.coroutines.delay(70); stretch = 0f } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(fmt(value), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().height(52.dp)) {
         Box(Modifier.fillMaxSize().glassPanel(androidx.compose.foundation.shape.RoundedCornerShape(26.dp), interactive = false, tint = MaterialTheme.colorScheme.background.copy(alpha = 0.45f)))
         Canvas(
-            Modifier.fillMaxSize().pointerInput(range, step) {
+            Modifier.fillMaxSize().touchState { dragging = it }.pointerInput(range, step) {
                 val tick = 12.dp.toPx()
                 detectHorizontalDragGestures(onDragStart = { dragging = true }, onDragEnd = { carry = 0f; dragging = false }, onDragCancel = { carry = 0f; dragging = false }) { input, dx ->
                     input.consume()
+                    stretch = kotlin.math.abs(dx).coerceAtMost(16f)
                     carry -= dx
                     val n = (carry / tick).toInt()
                     if (n != 0) {
@@ -202,9 +204,8 @@ fun Ruler(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1, l
                 val x = cx + i * tick
                 drawLine(ink.copy(alpha = if (major) 0.8f else 0.35f), Offset(x, if (major) size.height * 0.3f else size.height * 0.55f), Offset(x, size.height * 0.88f), strokeWidth = 2.dp.toPx())
             }
-            drawLine(accent, Offset(cx, 14.dp.toPx()), Offset(cx, size.height - 14.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
         }
-        Box(Modifier.align(Alignment.Center).size(thumbW, 44.dp).glassPanel(androidx.compose.foundation.shape.RoundedCornerShape(22.dp), interactive = false, tint = accent.copy(alpha = 0.28f)))
+        GlassThumb(fmt(value), dragging, stretch, Modifier.glassPanel(androidx.compose.foundation.shape.RoundedCornerShape(50), interactive = false, tint = accent.copy(alpha = 0.28f)), MaterialTheme.colorScheme.onSurface, Modifier.align(Alignment.Center), 44.dp)
         }
     }
 }
