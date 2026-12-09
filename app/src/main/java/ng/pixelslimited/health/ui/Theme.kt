@@ -12,7 +12,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -20,32 +19,31 @@ import androidx.compose.ui.text.font.FontWeight
 import ng.pixelslimited.health.R
 import androidx.compose.ui.unit.sp
 
-// Golden-ratio palette from one hue: Main (S80 B70), Accent (hue -137.5, S80 B95), Light (S31 B81), Dark (S80 B27).
-// Dark and Light are the two base tones; Accent is the one splash.
-private val Main = Color(0xFFB22426)
-private val MainOnDark = Color(0xFFF26164)
-private val Accent = Color(0xFF306DF2)
-private val Tone = Color(0xFFCF8F90)
-private val Ink = Color(0xFF450E0F)
+// Two base tones and one accent, all set in OKLCH so lightness steps match across themes.
+// Borders are see-through ink, so they read the same on any surface.
+private val Ink = oklch(0.185f, 0.012f, 235f)
 private val Paper = oklch(0.960f, 0.011f, 88f)
+private val Accent = oklch(0.600f, 0.190f, 24f)
+/** A little deeper on the cream paper so it stays readable in light mode. */
+private val AccentLight = oklch(0.545f, 0.175f, 25f)
 
 private val Light = lightColorScheme(
-    primary = Main, onPrimary = Paper, secondary = Ink, onSecondary = Paper, tertiary = Accent, onTertiary = Paper,
+    primary = AccentLight, onPrimary = Paper, secondary = Ink, onSecondary = Paper,
     background = Paper, onBackground = Ink, surface = Paper, onSurface = Ink,
-    surfaceVariant = lerp(Paper, Tone, 0.30f), onSurfaceVariant = lerp(Ink, Paper, 0.30f),
-    secondaryContainer = Tone.copy(alpha = 0.40f), onSecondaryContainer = Ink,
-    surfaceContainer = lerp(Paper, Tone, 0.30f), surfaceContainerHigh = lerp(Paper, Tone, 0.12f),
-    outline = Ink.copy(alpha = 0.35f), outlineVariant = Ink.copy(alpha = 0.13f), error = Main, onError = Paper,
+    surfaceVariant = oklch(0.920f, 0.014f, 88f), onSurfaceVariant = oklch(0.470f, 0.014f, 235f),
+    secondaryContainer = AccentLight.copy(alpha = 0.16f), onSecondaryContainer = Ink,
+    surfaceContainer = oklch(0.920f, 0.014f, 88f), surfaceContainerHigh = oklch(0.975f, 0.008f, 88f),
+    outline = Ink.copy(alpha = 0.35f), outlineVariant = Ink.copy(alpha = 0.13f), error = AccentLight, onError = Paper,
 )
 
 // Dark depth: each raised layer is a step lighter (page, card, dialog) instead of relying on shadows.
 private val Dark = darkColorScheme(
-    primary = MainOnDark, onPrimary = Ink, secondary = Tone, onSecondary = Ink, tertiary = Accent, onTertiary = Paper,
+    primary = Accent, onPrimary = Paper, secondary = Paper, onSecondary = Ink,
     background = Ink, onBackground = Paper, surface = Ink, onSurface = Paper,
-    surfaceVariant = lerp(Ink, Tone, 0.14f), onSurfaceVariant = lerp(Paper, Tone, 0.35f),
-    secondaryContainer = Main.copy(alpha = 0.40f), onSecondaryContainer = Paper,
-    surfaceContainer = lerp(Ink, Tone, 0.14f), surfaceContainerHigh = lerp(Ink, Tone, 0.22f),
-    outline = Paper.copy(alpha = 0.35f), outlineVariant = Paper.copy(alpha = 0.11f), error = MainOnDark, onError = Ink,
+    surfaceVariant = oklch(0.245f, 0.014f, 235f), onSurfaceVariant = oklch(0.760f, 0.012f, 235f),
+    secondaryContainer = Accent.copy(alpha = 0.24f), onSecondaryContainer = Paper,
+    surfaceContainer = oklch(0.245f, 0.014f, 235f), surfaceContainerHigh = oklch(0.295f, 0.015f, 235f),
+    outline = Paper.copy(alpha = 0.35f), outlineVariant = Paper.copy(alpha = 0.11f), error = Accent, onError = Paper,
 )
 
 // Inter for text, Inter Display for headings and numerals (bundled, SIL Open Font License).
