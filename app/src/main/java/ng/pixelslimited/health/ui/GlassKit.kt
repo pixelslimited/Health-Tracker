@@ -1,5 +1,12 @@
 package ng.pixelslimited.health.ui
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -12,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +37,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
@@ -39,6 +49,41 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 
+
+private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/**
+ * Phone tilt as two eased values in -1..1 (x: right, y: down), read from the gravity sensor (fused from the gyroscope and
+ * accelerometer; plain accelerometer as fallback). Each change glides over 700 ms with an ease-in-ease-out curve.
+ * Stays at 0 when the phone has no such sensor.
+ */
+@Composable
+private fun rememberTilt(): Pair<Animatable<Float, *>, Animatable<Float, *>> {
+    val ctx = LocalContext.current
+    val x = remember { Animatable(0f) }
+    val y = remember { Animatable(0f) }
+    var tx by remember { mutableStateOf(0f) }
+    var ty by remember { mutableStateOf(0f) }
+    DisposableEffect(ctx) {
+        val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val l = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) {
+                val nx = (-e.values[0] / 6f).coerceIn(-1f, 1f)
+                val ny = ((e.values[2] / 9.81f) * 1.6f - 0.5f).coerceIn(-1f, 1f)
+                if (kotlin.math.abs(nx - tx) > 0.04f) tx = nx
+                if (kotlin.math.abs(ny - ty) > 0.04f) ty = ny
+            }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+        }
+        if (sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm.unregisterListener(l) }
+    }
+    LaunchedEffect(tx) { x.animateTo(tx, tween(700, easing = EaseInOut)) }
+    LaunchedEffect(ty) { y.animateTo(ty, tween(700, easing = EaseInOut)) }
+    return x to y
+}
+
 /** The captured colour glow behind the app; glass panels refract it. Null means flat. */
 val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
@@ -47,14 +92,17 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 fun GlassHost(page: Color, accent: Color, content: @Composable () -> Unit) {
     val bd = rememberLayerBackdrop()
     val dark = page.luminance() < 0.5f
+    val (tiltX, tiltY) = rememberTilt()
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize().layerBackdrop(bd).background(page).drawBehind {
                 fun blob(c: Color, x: Float, y: Float, r: Float, a: Float) = drawRect(
                     Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), center = Offset(size.width * x, size.height * y), radius = size.width * r),
                 )
-                blob(accent, 0.05f, 0.05f, 1.0f, if (dark) 0.30f else 0.34f)
-                blob(accent, 1.0f, 0.55f, 0.9f, if (dark) 0.22f else 0.20f)
+                val tx = tiltX.value
+                val ty = tiltY.value
+                blob(accent, 0.05f + tx * 0.45f, 0.05f + ty * 0.30f, 1.0f, if (dark) 0.30f else 0.34f)
+                blob(accent, 1.0f + tx * 0.35f, 0.55f + ty * 0.25f, 0.9f, if (dark) 0.22f else 0.20f)
                 blob(if (dark) Color(0xFF3A4540) else Color(0xFFD9D2BF), 0.15f, 1.0f, 0.8f, if (dark) 0.18f else 0.30f)
             },
         )
