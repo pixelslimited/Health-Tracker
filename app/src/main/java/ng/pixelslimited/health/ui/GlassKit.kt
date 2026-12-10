@@ -21,6 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,36 +55,99 @@ import com.kyant.backdrop.effects.vibrancy
 
 private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
+private class GlowMotion(val x: () -> Float, val y: () -> Float)
+
+private class Impulse { var ix = 0f; var iy = 0f; var act = 0f }
+
 /**
- * Phone tilt as two eased values in -1..1 (x: right, y: down), read from the gravity sensor (fused from the gyroscope and
- * accelerometer; plain accelerometer as fallback). Each change glides over 700 ms with an ease-in-ease-out curve.
- * Stays at 0 when the phone has no such sensor.
+ * Where the glow sits, as an offset in -1.2..1.2 on each axis, made of three layers:
+ *  - tilt (gravity sensor, fused from gyroscope + accelerometer): glides on a quick 250 ms ease-in-ease-out;
+ *  - shake and rotation (linear acceleration + gyroscope): kicks a springy, lively overshoot that settles back;
+ *  - idle wandering: random targets eased between over 2-4 s, fading out while the phone is moving and back in when still.
+ * Stays calm (idle drift only) when the phone lacks the sensors.
  */
 @Composable
-private fun rememberTilt(): Pair<Animatable<Float, *>, Animatable<Float, *>> {
+private fun rememberGlowMotion(): GlowMotion {
     val ctx = LocalContext.current
-    val x = remember { Animatable(0f) }
-    val y = remember { Animatable(0f) }
+    val tiltX = remember { Animatable(0f) }
+    val tiltY = remember { Animatable(0f) }
+    val idleX = remember { Animatable(0f) }
+    val idleY = remember { Animatable(0f) }
+    val kickX = remember { mutableStateOf(0f) }
+    val kickY = remember { mutableStateOf(0f) }
+    val activity = remember { mutableStateOf(0f) }
+    val imp = remember { Impulse() }
     var tx by remember { mutableStateOf(0f) }
     var ty by remember { mutableStateOf(0f) }
     DisposableEffect(ctx) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val grav = sm.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val lin = sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        val gyro = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
-                val nx = (-e.values[0] / 6f).coerceIn(-1f, 1f)
-                val ny = ((e.values[2] / 9.81f) * 1.6f - 0.5f).coerceIn(-1f, 1f)
-                if (kotlin.math.abs(nx - tx) > 0.04f) tx = nx
-                if (kotlin.math.abs(ny - ty) > 0.04f) ty = ny
+                val v = e.values
+                when (e.sensor.type) {
+                    Sensor.TYPE_LINEAR_ACCELERATION -> {
+                        imp.ix += -v[0] * 0.02f
+                        imp.iy += v[1] * 0.02f
+                        imp.act = maxOf(imp.act, (kotlin.math.abs(v[0]) + kotlin.math.abs(v[1]) + kotlin.math.abs(v[2])) / 6f)
+                    }
+                    Sensor.TYPE_GYROSCOPE -> {
+                        imp.ix += (v[1] - v[2]) * 0.03f
+                        imp.iy += v[0] * 0.03f
+                        imp.act = maxOf(imp.act, (kotlin.math.abs(v[0]) + kotlin.math.abs(v[1]) + kotlin.math.abs(v[2])) / 1.5f)
+                    }
+                    else -> {
+                        val nx = (-v[0] / 6f).coerceIn(-1f, 1f)
+                        val ny = ((v[2] / 9.81f) * 1.6f - 0.5f).coerceIn(-1f, 1f)
+                        if (kotlin.math.abs(nx - tx) > 0.01f) tx = nx
+                        if (kotlin.math.abs(ny - ty) > 0.01f) ty = ny
+                    }
+                }
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
-        if (sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
+        listOfNotNull(grav, lin, gyro).forEach { sm.registerListener(l, it, SensorManager.SENSOR_DELAY_GAME) }
         onDispose { sm.unregisterListener(l) }
     }
-    LaunchedEffect(tx) { x.animateTo(tx, tween(700, easing = EaseInOut)) }
-    LaunchedEffect(ty) { y.animateTo(ty, tween(700, easing = EaseInOut)) }
-    return x to y
+    LaunchedEffect(tx) { tiltX.animateTo(tx, tween(250, easing = EaseInOut)) }
+    LaunchedEffect(ty) { tiltY.animateTo(ty, tween(250, easing = EaseInOut)) }
+    LaunchedEffect(Unit) {
+        val r = kotlin.random.Random(System.nanoTime())
+        coroutineScope {
+            while (true) {
+                val d = r.nextInt(2200, 4200)
+                launch { idleY.animateTo(r.nextFloat() * 1.6f - 0.8f, tween(d, easing = EaseInOut)) }
+                idleX.animateTo(r.nextFloat() * 1.6f - 0.8f, tween(d, easing = EaseInOut))
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        var px = 0f; var py = 0f; var vx = 0f; var vy = 0f
+        var last = 0L
+        while (true) {
+            withFrameNanos { t ->
+                val dt = if (last == 0L) 0.016f else ((t - last) / 1e9f).coerceAtMost(0.033f)
+                last = t
+                vx += imp.ix; vy += imp.iy
+                imp.ix = 0f; imp.iy = 0f
+                vx += (-140f * px - 9f * vx) * dt
+                vy += (-140f * py - 9f * vy) * dt
+                px = (px + vx * dt).coerceIn(-1.2f, 1.2f)
+                py = (py + vy * dt).coerceIn(-1.2f, 1.2f)
+                imp.act = (imp.act - dt * 0.5f).coerceIn(0f, 1f)
+                kickX.value = px; kickY.value = py
+                activity.value = imp.act
+            }
+        }
+    }
+    return remember {
+        GlowMotion(
+            x = { (tiltX.value + kickX.value + idleX.value * (1f - activity.value)).coerceIn(-1.4f, 1.4f) },
+            y = { (tiltY.value + kickY.value + idleY.value * (1f - activity.value)).coerceIn(-1.4f, 1.4f) },
+        )
+    }
 }
 
 /** The captured colour glow behind the app; glass panels refract it. Null means flat. */
@@ -92,15 +158,15 @@ val LocalGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 fun GlassHost(page: Color, accent: Color, content: @Composable () -> Unit) {
     val bd = rememberLayerBackdrop()
     val dark = page.luminance() < 0.5f
-    val (tiltX, tiltY) = rememberTilt()
+    val motion = rememberGlowMotion()
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize().layerBackdrop(bd).background(page).drawBehind {
                 fun blob(c: Color, x: Float, y: Float, r: Float, a: Float) = drawRect(
                     Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), center = Offset(size.width * x, size.height * y), radius = size.width * r),
                 )
-                val tx = tiltX.value
-                val ty = tiltY.value
+                val tx = motion.x()
+                val ty = motion.y()
                 blob(accent, 0.05f + tx * 0.45f, 0.05f + ty * 0.30f, 1.0f, if (dark) 0.30f else 0.34f)
                 blob(accent, 1.0f + tx * 0.35f, 0.55f + ty * 0.25f, 0.9f, if (dark) 0.22f else 0.20f)
                 blob(if (dark) Color(0xFF3A4540) else Color(0xFFD9D2BF), 0.15f, 1.0f, 0.8f, if (dark) 0.18f else 0.30f)
