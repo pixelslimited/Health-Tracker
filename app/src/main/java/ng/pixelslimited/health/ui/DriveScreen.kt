@@ -76,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -93,6 +94,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -238,8 +240,9 @@ fun DriveScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext
     val scope = rememberCoroutineScope()
-    val kb = LocalSoftwareKeyboardController.current
-    val focusMgr = LocalFocusManager.current
+    // Filled in from inside the Dialog: it is its own window, with its own focus and keyboard.
+    val kbRef = remember { arrayOfNulls<SoftwareKeyboardController>(1) }
+    val focusRef = remember { arrayOfNulls<FocusManager>(1) }
     val want = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) DarkPal else LightPal
     if (pal !== want) pal = want
 
@@ -325,7 +328,7 @@ fun DriveScreen(onClose: () -> Unit) {
         Drive.addRecent(ctx, p)
         recents = Drive.recents(ctx)
     }
-    fun unfocus() { kb?.hide(); focusMgr.clearFocus() }
+    fun unfocus() { kbRef[0]?.hide(); focusRef[0]?.clearFocus() }
     fun gmaps(p: PlaceInfo) {
         try {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + p.lat + "," + p.lon + "&mode=d")).setPackage("com.google.android.apps.maps").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -405,6 +408,8 @@ fun DriveScreen(onClose: () -> Unit) {
 
     Dialog(onDismissRequest = goBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val view = LocalView.current
+        kbRef[0] = LocalSoftwareKeyboardController.current
+        focusRef[0] = LocalFocusManager.current
         DisposableEffect(view) {
             view.keepScreenOn = true
             onDispose { view.keepScreenOn = false }
