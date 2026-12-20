@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "ng.pixelslimited.healthtracker"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = "0.1.$versionCode"
     }
