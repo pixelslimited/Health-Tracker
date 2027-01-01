@@ -206,7 +206,7 @@ fun Ruler(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1, l
                 drawLine(ink.copy(alpha = if (major) 0.8f else 0.35f), Offset(x, if (major) size.height * 0.3f else size.height * 0.55f), Offset(x, size.height * 0.88f), strokeWidth = 2.dp.toPx())
             }
         }
-        GlassThumb(fmt(value), dragging, stretch, Modifier.glassPanel(androidx.compose.foundation.shape.RoundedCornerShape(50), interactive = false, tint = accent.copy(alpha = 0.28f)), MaterialTheme.colorScheme.onSurface, Modifier.align(Alignment.Center), 44.dp)
+        GlassThumb(fmt(value), dragging, stretch, Modifier.glassPanel(androidx.compose.foundation.shape.RoundedCornerShape(50), interactive = false, tint = accent.copy(alpha = 0.28f)), MaterialTheme.colorScheme.onSurface, Modifier.align(Alignment.Center), 44.dp, value = value.toFloat())
         }
     }
 }
@@ -226,6 +226,7 @@ fun RulerDialog(
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onClose,
+        modifier = Modifier.popIn(),
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -191,6 +192,8 @@ fun Modifier.glassPanel(shape: Shape, interactive: Boolean = true, backdrop: Bac
         var down by remember { mutableStateOf(false) }
         var drag by remember { mutableStateOf(Offset.Zero) }
         var touch by remember { mutableStateOf(Offset.Unspecified) }
+        val wave = rememberGlassWave()
+        val waveScope = rememberCoroutineScope()
         val lean by animateFloatAsState(drag.x, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "glassLean")
         val scale by animateFloatAsState(
             if (pressed) 1.045f else 1f,
@@ -207,6 +210,7 @@ fun Modifier.glassPanel(shape: Shape, interactive: Boolean = true, backdrop: Bac
                         down = true
                         pressed = true
                         touch = first.position
+                        if (wave != null) waveScope.launch { wave.start(first.position) }
                         drag = Offset.Zero
                         do {
                             val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -243,6 +247,7 @@ fun Modifier.glassPanel(shape: Shape, interactive: Boolean = true, backdrop: Bac
                             chromaticAberration = true,
                         )
                     }
+                    glassWave(wave)
                 },
                 layerBlock = if (!interactive) null else ({ scaleX = scale; scaleY = scale; translationX = (lean * 0.07f).coerceIn(-16f, 16f) }),
                 onDrawSurface = {
